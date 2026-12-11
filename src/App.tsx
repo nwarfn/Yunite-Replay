@@ -1,0 +1,58 @@
+import { useMemo, useState } from 'react';
+import { Activity, ArrowDownRight, ArrowUpRight, CalendarDays, ChevronDown, CircleDot, Crosshair, FileUp, Gamepad2, Map, Play, Search, Shield, Users, Zap } from 'lucide-react';
+
+type Match = { id: string; title: string; date: string; players: number; status: string };
+const demoMatches: Match[] = [
+  { id: 'YR-001', title: 'EU Open Scrims · Match 04', date: 'Demo data', players: 100, status: 'Demo' },
+  { id: 'YR-002', title: 'EU Open Scrims · Match 03', date: 'Demo data', players: 98, status: 'Demo' },
+  { id: 'YR-003', title: 'Zone Wars Practice · Match 02', date: 'Demo data', players: 64, status: 'Demo' }
+];
+const zones = ['1', '2', '3', '4', '5', '6', '7', '8'];
+export default function App() {
+  const [matches, setMatches] = useState(demoMatches);
+  const [selected, setSelected] = useState('YR-001');
+  const [query, setQuery] = useState('');
+  const [notice, setNotice] = useState('Demo workspace · no real match data connected');
+  const [fileName, setFileName] = useState('');
+  const active = matches.find(m => m.id === selected) ?? matches[0];
+  const filtered = useMemo(() => matches.filter(m => (m.title + m.id).toLowerCase().includes(query.toLowerCase())), [matches, query]);
+  function importFile(file?: File) {
+    if (!file) return;
+    setFileName(file.name);
+    setNotice('File selected: ' + file.name + '. Replay decoding is not implemented yet; this build currently stores only the filename.');
+  }
+  return <div className="app-shell">
+    <aside className="sidebar">
+      <div className="brand"><div className="brand-icon"><Crosshair size={22}/></div><div><b>YUNITE<span> REPLAY</span></b><small>COMPETITIVE INTELLIGENCE</small></div></div>
+      <div className="workspace"><span className="live-dot"/> LOCAL WORKSPACE <ChevronDown size={14}/></div>
+      <div className="nav-label">WORKSPACE</div>
+      <button className="nav active"><Gamepad2/> Match library</button><button className="nav" onClick={() => setNotice('Select a match to explore its zone timeline. Real replay decoding is coming next.')}><Map/> Zone analysis</button><button className="nav" onClick={() => setNotice('Player analytics will populate once replay data is decoded.')}><Users/> Player analytics</button>
+      <div className="nav-label">TOOLS</div><button className="nav" onClick={() => setNotice('Replay import is currently a UI placeholder; decoder integration is the next milestone.')}><FileUp/> Replay importer</button><button className="nav" onClick={() => setNotice('Settings are not available in this first scaffold.')}><Activity/> Settings</button>
+      <div className="sidebar-bottom"><div className="status-card"><div className="status-head"><span className="live-dot"/> SYSTEM STATUS</div><b>Prototype mode</b><small>Waiting for replay decoder</small></div><small className="version">YUNITE REPLAY · v0.1.0</small></div>
+    </aside>
+    <main className="main">
+      <header className="topbar"><div><span className="crumb">WORKSPACE</span><span className="slash">/</span><b>Match library</b></div><div className="top-actions"><span className="platform"><Shield size={14}/> Windows + iOS</span><div className="avatar">N</div></div></header>
+      <section className="welcome"><div><div className="eyebrow"><span className="live-dot"/> REPLAY INTELLIGENCE PLATFORM</div><h1>See the game <em>behind</em><br/>the game.</h1><p>Review match flow, storm movement and player rotations in one place.</p></div><div className="welcome-mark"><Crosshair size={112} strokeWidth={0.65}/><span/></div></section>
+      <section className="stats">
+        <div className="stat"><div className="stat-label">MATCHES IN LIBRARY <Gamepad2/></div><strong>{matches.length.toString().padStart(2,'0')}</strong><small><span className="muted">Includes sample entries</span></small></div>
+        <div className="stat"><div className="stat-label">PLAYERS TRACKED <Users/></div><strong>—</strong><small><span className="muted">Awaiting parsed replay</span></small></div>
+        <div className="stat"><div className="stat-label">ZONES ANALYZED <CircleDot/></div><strong>—</strong><small><span className="muted">Awaiting parsed replay</span></small></div>
+        <div className="stat"><div className="stat-label">ELIMINATIONS <Zap/></div><strong>—</strong><small><span className="muted">Awaiting parsed replay</span></small></div>
+      </section>
+      <section className="content-grid">
+        <div className="panel matches-panel"><div className="panel-heading"><div><div className="eyebrow">YOUR SCRIM DATA</div><h2>Recent matches</h2></div><span className="count">{matches.length} TOTAL</span></div>
+          <div className="search"><Search size={16}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search matches..."/></div>
+          <div className="match-list">{filtered.map(m=><button key={m.id} className={'match-row '+(selected===m.id?'selected':'')} onClick={()=>setSelected(m.id)}><div className="match-icon"><Gamepad2 size={18}/></div><div className="match-info"><b>{m.title}</b><small>{m.id} · {m.date}</small></div><div className="match-meta"><b>{m.players}</b><small>players</small></div><span className="demo-tag">{m.status}</span></button>)}</div>
+          <label className="upload-zone"><input type="file" accept=".replay" onChange={e=>importFile(e.target.files?.[0])}/><FileUp size={20}/><b>Import a Fortnite replay</b><span>Choose a .replay file · decoder not yet connected</span></label>
+          {fileName && <div className="file-note">Selected: {fileName}</div>}
+        </div>
+        <div className="panel detail-panel"><div className="panel-heading"><div><div className="eyebrow">MATCH OVERVIEW</div><h2>{active?.title ?? 'No match selected'}</h2></div><span className="demo-tag">DEMO</span></div>
+          <div className="map-wrap"><div className="map-grid"><div className="map-lines"/><div className="island"><div className="zone z1"/><div className="zone z2"/><div className="zone z3"/><div className="zone z4"/><div className="zone-core"/><span className="poi poi-a">A</span><span className="poi poi-b">B</span><span className="poi poi-c">C</span><span className="player p1"/><span className="player p2"/><span className="player p3"/><span className="player p4"/></div><span className="map-caption">ILLUSTRATIVE MAP · NOT GAME DATA</span></div></div>
+          <div className="zone-title"><div><div className="eyebrow">STORM PROGRESSION</div><h3>Zone timeline</h3></div><span>8 PHASES</span></div><div className="zone-timeline">{zones.map((z,i)=><button key={z} className={'zone-step '+(i===2?'current':'')} onClick={()=>setNotice('Zone '+z+' selected. Actual timings and pulls require parsed replay data.')}><span>{z}</span><small>{i===0?'START':i===7?'END':'ZONE'}</small></button>)}</div>
+          <div className="insight"><Activity size={17}/><span>{notice}</span></div>
+        </div>
+      </section>
+      <footer><span>YUNITE REPLAY <span className="muted">· BUILT FOR SCRIM ANALYSIS</span></span><span><CalendarDays size={13}/> {new Date().getFullYear()} <span className="muted">· Prototype build</span></span></footer>
+    </main>
+  </div>;
+}
