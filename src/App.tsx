@@ -9,11 +9,13 @@ const demoMatches: Match[] = [
 ];
 const zones = ['1', '2', '3', '4', '5', '6', '7', '8'];
 export default function App() {
-  const [matches, setMatches] = useState(demoMatches);
+  const [matches, setMatches] = useState<Match[]>([]);
   const [selected, setSelected] = useState('YR-001');
   const [query, setQuery] = useState('');
   const [notice, setNotice] = useState('Demo workspace · no real match data connected');
   const [fileName, setFileName] = useState('');
+  const [parsed, setParsed] = useState<any>(null);
+  const [isParsing, setIsParsing] = useState(false);
   const active = matches.find(m => m.id === selected) ?? matches[0];
   const filtered = useMemo(() => matches.filter(m => (m.title + m.id).toLowerCase().includes(query.toLowerCase())), [matches, query]);
   function importFile(file?: File) {
@@ -43,13 +45,19 @@ export default function App() {
         <div className="panel matches-panel"><div className="panel-heading"><div><div className="eyebrow">YOUR SCRIM DATA</div><h2>Recent matches</h2></div><span className="count">{matches.length} TOTAL</span></div>
           <div className="search"><Search size={16}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search matches..."/></div>
           <div className="match-list">{filtered.map(m=><button key={m.id} className={'match-row '+(selected===m.id?'selected':'')} onClick={()=>setSelected(m.id)}><div className="match-icon"><Gamepad2 size={18}/></div><div className="match-info"><b>{m.title}</b><small>{m.id} · {m.date}</small></div><div className="match-meta"><b>{m.players}</b><small>players</small></div><span className="demo-tag">{m.status}</span></button>)}</div>
-          <label className="upload-zone"><input type="file" accept=".replay" onChange={e=>importFile(e.target.files?.[0])}/><FileUp size={20}/><b>Import a Fortnite replay</b><span>Choose a .replay file · decoder not yet connected</span></label>
+          <label className="upload-zone"><input type="file" accept=".replay" onChange={e=>importFile(e.target.files?.[0])}/><FileUp size={20}/><b>Import a Fortnite replay</b><span>{isParsing ? 'Parsing replay locally…' : 'Choose a .replay file · Windows desktop parser'}</span></label>
           {fileName && <div className="file-note">Selected: {fileName}</div>}
         </div>
-        <div className="panel detail-panel"><div className="panel-heading"><div><div className="eyebrow">MATCH OVERVIEW</div><h2>{active?.title ?? 'No match selected'}</h2></div><span className="demo-tag">DEMO</span></div>
-          <div className="map-wrap"><div className="map-grid"><div className="map-lines"/><div className="island"><div className="zone z1"/><div className="zone z2"/><div className="zone z3"/><div className="zone z4"/><div className="zone-core"/><span className="poi poi-a">A</span><span className="poi poi-b">B</span><span className="poi poi-c">C</span><span className="player p1"/><span className="player p2"/><span className="player p3"/><span className="player p4"/></div><span className="map-caption">ILLUSTRATIVE MAP · NOT GAME DATA</span></div></div>
+        <div className="panel detail-panel"><div className="panel-heading"><div><div className="eyebrow">MATCH OVERVIEW</div><h2>{active?.title ?? 'Import a replay to begin'}</h2></div><span className="demo-tag">{active?.status ?? 'WAITING'}</span></div>
+          <div className="map-wrap"><div className="map-grid"><div className="map-lines"/><div className="island"><div className="zone z1"/><div className="zone z2"/><div className="zone z3"/><div className="zone z4"/><div className="zone-core"/><span className="poi poi-a">A</span><span className="poi poi-b">B</span><span className="poi poi-c">C</span><span className="player p1"/><span className="player p2"/><span className="player p3"/><span className="player p4"/></div><span className="map-caption">MAP PROJECTION IS NEXT · STORM DATA BELOW IS FROM THE REPLAY</span></div></div>
           <div className="zone-title"><div><div className="eyebrow">STORM PROGRESSION</div><h3>Zone timeline</h3></div><span>8 PHASES</span></div><div className="zone-timeline">{zones.map((z,i)=><button key={z} className={'zone-step '+(i===2?'current':'')} onClick={()=>setNotice('Zone '+z+' selected. Actual timings and pulls require parsed replay data.')}><span>{z}</span><small>{i===0?'START':i===7?'END':'ZONE'}</small></button>)}</div>
           <div className="insight"><Activity size={17}/><span>{notice}</span></div>
+          {parsed && <div className="parsed-data">
+            <div className="eyebrow">PARSED STORM DATA</div>
+            {parsed.zones.length ? parsed.zones.slice(0, 12).map((z: any, i: number) => <div className="data-row" key={i}><b>Zone update {i + 1}</b><span>Radius {Math.round(Number(z.Radius ?? z.NextRadius ?? 0))} · Next {Math.round(Number(z.NextRadius ?? 0))}</span><small>Starts {Number(z.SafeZoneStartShrinkTime ?? 0).toFixed(1)}s · Ends {Number(z.SafeZoneFinishShrinkTime ?? 0).toFixed(1)}s</small></div>) : <p className="muted">No storm updates were exposed by this replay. The replay may be incomplete or use an unsupported format.</p>}
+            <div className="eyebrow parsed-subhead">PLAYER DATA</div>
+            {parsed.players.slice(0, 15).map((p: any, i: number) => <div className="data-row player-row" key={i}><b>{String(p.PlayerNamePrivate || p.PlayerName || 'Unknown player')}</b><span>{p.bIsABot ? 'BOT' : 'PLAYER'}</span></div>)}
+          </div>}
         </div>
       </section>
       <footer><span>YUNITE REPLAY <span className="muted">· BUILT FOR SCRIM ANALYSIS</span></span><span><CalendarDays size={13}/> {new Date().getFullYear()} <span className="muted">· Prototype build</span></span></footer>
