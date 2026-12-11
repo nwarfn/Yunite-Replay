@@ -31,7 +31,7 @@ export default function App() {
       const result = await window.yuniteReplay.parseReplay(new Uint8Array(await file.arrayBuffer()));
       setParsed(result);
       const id = 'YR-' + Date.now().toString().slice(-6);
-      const friendly = String(result.info?.FriendlyName || file.name.replace(/\\.replay$/i, ''));
+      const friendly = String(result.info?.FriendlyName || file.name.replace(/\.replay$/i, ''));
       setMatches(current => [{ id, title: friendly, date: new Date().toLocaleString(), players: result.counts.players, status: 'PARSED' }, ...current]);
       setSelected(id);
       setNotice('Replay parsed locally. ' + result.counts.zones + ' storm updates, ' + result.counts.players + ' players and ' + result.counts.events + ' replay events found.');
@@ -67,8 +67,8 @@ export default function App() {
           {fileName && <div className="file-note">Selected: {fileName}</div>}
         </div>
         <div className="panel detail-panel"><div className="panel-heading"><div><div className="eyebrow">MATCH OVERVIEW</div><h2>{active?.title ?? 'Import a replay to begin'}</h2></div><span className="demo-tag">{active?.status ?? 'WAITING'}</span></div>
-          <div className="map-wrap"><div className="map-grid"><div className="map-lines"/><div className="island"><div className="zone z1"/><div className="zone z2"/><div className="zone z3"/><div className="zone z4"/><div className="zone-core"/><span className="poi poi-a">A</span><span className="poi poi-b">B</span><span className="poi poi-c">C</span><span className="player p1"/><span className="player p2"/><span className="player p3"/><span className="player p4"/></div><span className="map-caption">MAP PROJECTION IS NEXT · STORM DATA BELOW IS FROM THE REPLAY</span></div></div>
-          <div className="zone-title"><div><div className="eyebrow">STORM PROGRESSION</div><h3>Zone timeline</h3></div><span>8 PHASES</span></div><div className="zone-timeline">{zones.map((z,i)=><button key={z} className={'zone-step '+(i===2?'current':'')} onClick={()=>setNotice('Zone '+z+' selected. Actual timings and pulls require parsed replay data.')}><span>{z}</span><small>{i===0?'START':i===7?'END':'ZONE'}</small></button>)}</div>
+          <div className="map-wrap"><div className="map-placeholder"><Crosshair size={34}/><b>Island map projection is being built</b><span>Parsed storm coordinates are available below; the real Fortnite island overlay is not wired yet.</span></div></div>
+          <div className="zone-title"><div><div className="eyebrow">STORM PROGRESSION</div><h3>Zone timeline</h3></div><span>{parsed?.zones?.length ?? 0} UPDATES</span></div><div className="zone-timeline">{parsed?.zones?.length ? parsed.zones.slice(0, 8).map((z: any, i: number) => <div className="zone-step" key={i}><span>{i + 1}</span><small>{Number(z.SafeZoneStartShrinkTime ?? 0).toFixed(0)}s</small></div>) : <span className="muted">Import a replay to populate storm timings.</span>}</div>
           <div className="insight"><Activity size={17}/><span>{notice}</span></div>
           {parsed && <div className="parsed-data">
             <div className="eyebrow">PARSED STORM DATA</div>
