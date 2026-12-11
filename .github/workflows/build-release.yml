@@ -3,12 +3,12 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    tags:
-      - "v*"
+    tags: ["v*"]
 permissions:
   contents: write
 jobs:
   windows:
+    name: Build Windows installer
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -22,85 +22,51 @@ jobs:
           name: windows-installer
           path: release/*.exe
           if-no-files-found: error
+
   ios:
+    name: Build iOS IPA
     runs-on: macos-latest
-    env:
-      APPLE_CERTIFICATE_BASE64: ${{ secrets.APPLE_CERTIFICATE_BASE64 }}
-      APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
-      APPLE_PROVISIONING_PROFILE_BASE64: ${{ secrets.APPLE_PROVISIONING_PROFILE_BASE64 }}
-      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-      KEYCHAIN_PASSWORD: ${{ secrets.KEYCHAIN_PASSWORD }}
-      IOS_BUNDLE_ID: ${{ vars.IOS_BUNDLE_ID }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       - run: npm install
-      - name: Create iOS project
+      - name: Build Capacitor iOS project
         run: |
           npm run build
           npx cap add ios
           npx cap sync ios
-      - name: Import certificate and provisioning profile
-        if: env.APPLE_CERTIFICATE_BASE64 != '' && env.APPLE_CERTIFICATE_PASSWORD != '' && env.APPLE_PROVISIONING_PROFILE_BASE64 != '' && env.APPLE_TEAM_ID != '' && env.KEYCHAIN_PASSWORD != '' && env.IOS_BUNDLE_ID != ''
+      - name: Compile unsigned iOS app
         run: |
-          echo "$APPLE_CERTIFICATE_BASE64" | base64 --decode > "$RUNNER_TEMP/distribution.p12"
-          echo "$APPLE_PROVISIONING_PROFILE_BASE64" | base64 --decode > "$RUNNER_TEMP/profile.mobileprovision"
-          security create-keychain -p "$KEYCHAIN_PASSWORD" build.keychain
-          security default-keychain -s build.keychain
-          security unlock-keychain -p "$KEYCHAIN_PASSWORD" build.keychain
-          security import "$RUNNER_TEMP/distribution.p12" -k build.keychain -P "$APPLE_CERTIFICATE_PASSWORD" -T /usr/bin/codesign -T /usr/bin/security
-          security set-key-partition-list -S apple-tool:,apple: -s -k "$KEYCHAIN_PASSWORD" build.keychain
-          security cms -D -i "$RUNNER_TEMP/profile.mobileprovision" > "$RUNNER_TEMP/profile.plist"
-          PROFILE_UUID=$(/usr/libexec/PlistBuddy -c 'Print UUID' "$RUNNER_TEMP/profile.plist")
-          PROFILE_NAME=$(/usr/libexec/PlistBuddy -c 'Print Name' "$RUNNER_TEMP/profile.plist")
-          echo "PROFILE_UUID=$PROFILE_UUID" >> "$GITHUB_ENV"
-          echo "PROFILE_NAME=$PROFILE_NAME" >> "$GITHUB_ENV"
-          mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
-          cp "$RUNNER_TEMP/profile.mobileprovision" "$HOME/Library/MobileDevice/Provisioning Profiles/$PROFILE_UUID.mobileprovision"
-      - name: Archive and export IPA
-        if: env.APPLE_CERTIFICATE_BASE64 != '' && env.APPLE_CERTIFICATE_PASSWORD != '' && env.APPLE_PROVISIONING_PROFILE_BASE64 != '' && env.APPLE_TEAM_ID != '' && env.KEYCHAIN_PASSWORD != '' && env.IOS_BUNDLE_ID != ''
-        run: |
-          xcodebuild -workspace ios/App/App.xcworkspace -scheme App -configuration Release -sdk iphoneos -archivePath "$RUNNER_TEMP/YuniteReplay.xcarchive" archive DEVELOPMENT_TEAM="$APPLE_TEAM_ID" PRODUCT_BUNDLE_IDENTIFIER="$IOS_BUNDLE_ID" CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="Apple Distribution" PROVISIONING_PROFILE_SPECIFIER="$PROFILE_NAME"
-          cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
-          <?xml version="1.0" encoding="UTF-8"?>
-          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-          <plist version="1.0"><dict>
-          <key>method</key><string>ad-hoc</string>
-          <key>signingStyle</key><string>manual</string>
-          <key>teamID</key><string>$APPLE_TEAM_ID</string>
-          <key>provisioningProfiles</key><dict><key>$IOS_BUNDLE_ID</key><string>$PROFILE_NAME</string></dict>
-          </dict></plist>
-          PLIST
-          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/YuniteReplay.xcarchive" -exportPath "$RUNNER_TEMP/export" -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist"
-          mkdir -p release-assets
-          cp "$RUNNER_TEMP"/export/*.ipa release-assets/Yunite-Replay.ipa
-      - name: Upload signed IPA artifact
-        if: env.APPLE_CERTIFICATE_BASE64 != '' && env.APPLE_CERTIFICATE_PASSWORD != '' && env.APPLE_PROVISIONING_PROFILE_BASE64 != '' && env.APPLE_TEAM_ID != '' && env.KEYCHAIN_PASSWORD != '' && env.IOS_BUNDLE_ID != ''
-        uses: actions/upload-artifact@v4
+          xcodebuild -workspace ios/App/App.xcworkspace -scheme App -configuration Release -sdk iphoneos -derivedDataPath "$RUNNER_TEMP/DerivedData" CODE_SIGNING_ALLOWED=NO build
+          APP_PATH="$RUNNER_TEMP/DerivedData/Build/Products/Release-iphoneos/App.app"
+          test -d "$APP_PATH"
+          mkdir -p "$RUNNER_TEMP/ipa/Payload"
+          cp -R "$APP_PATH" "$RUNNER_TEMP/ipa/Payload/Yunite Replay.app"
+          cd "$RUNNER_TEMP/ipa"
+          /usr/bin/zip -qry "$GITHUB_WORKSPACE/Yunite-Replay-unsigned.ipa" Payload
+      - uses: actions/upload-artifact@v4
         with:
-          name: ios-ipa
-          path: release-assets/Yunite-Replay.ipa
+          name: ios-unsigned-ipa
+          path: Yunite-Replay-unsigned.ipa
           if-no-files-found: error
-      - name: Report signing configuration
-        if: env.APPLE_CERTIFICATE_BASE64 == '' || env.APPLE_CERTIFICATE_PASSWORD == '' || env.APPLE_PROVISIONING_PROFILE_BASE64 == '' || env.APPLE_TEAM_ID == '' || env.KEYCHAIN_PASSWORD == '' || env.IOS_BUNDLE_ID == ''
-        run: echo "IPA not produced because Apple signing secrets/IOS_BUNDLE_ID are not configured."
+
   publish:
-    runs-on: ubuntu-latest
+    name: Publish GitHub Release
     needs: [windows, ios]
     if: always() && needs.windows.result == 'success'
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
         with:
           name: windows-installer
           path: release-assets
-      - name: Download IPA if available
+      - name: Download iOS IPA
         if: needs.ios.result == 'success'
         uses: actions/download-artifact@v4
-        continue-on-error: true
         with:
-          name: ios-ipa
+          name: ios-unsigned-ipa
           path: release-assets
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
@@ -108,7 +74,10 @@ jobs:
           tag_name: ${{ github.ref_type == 'tag' && github.ref_name || format('build-{0}', github.run_number) }}
           name: Yunite Replay ${{ github.ref_type == 'tag' && github.ref_name || format('Build {0}', github.run_number) }}
           body: |
-            Windows installer attached. A signed Ad Hoc iOS IPA is attached only when Apple signing secrets are configured.
-            This is the current app prototype; Fortnite replay decoding and Yunite match import are not yet implemented.
+            Included: Windows installer (.exe) and an unsigned iOS/iPadOS IPA.
+            
+            The IPA must be signed with your own certificate (for example, through ESign/Scarlet) before installing. It is not an Apple-signed App Store build.
+            
+            This build is still the app prototype. Real Fortnite replay decoding and Yunite match importing are not implemented yet.
           files: release-assets/*
           fail_on_unmatched_files: true
