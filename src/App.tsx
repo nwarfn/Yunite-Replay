@@ -1,13 +1,7 @@
 import { useMemo, useState } from 'react';
-import { Activity, ArrowDownRight, ArrowUpRight, CalendarDays, ChevronDown, CircleDot, Crosshair, FileUp, Gamepad2, Map, Play, Search, Shield, Users, Zap } from 'lucide-react';
+import { Activity, CalendarDays, ChevronDown, CircleDot, Crosshair, FileUp, Gamepad2, Map, Search, Shield, Users, Zap } from 'lucide-react';
 
 type Match = { id: string; title: string; date: string; players: number; status: string };
-const demoMatches: Match[] = [
-  { id: 'YR-001', title: 'EU Open Scrims · Match 04', date: 'Demo data', players: 100, status: 'Demo' },
-  { id: 'YR-002', title: 'EU Open Scrims · Match 03', date: 'Demo data', players: 98, status: 'Demo' },
-  { id: 'YR-003', title: 'Zone Wars Practice · Match 02', date: 'Demo data', players: 64, status: 'Demo' }
-];
-const zones = ['1', '2', '3', '4', '5', '6', '7', '8'];
 export default function App() {
   const [matches, setMatches] = useState<Match[]>([]);
   const [selected, setSelected] = useState('YR-001');
@@ -18,28 +12,30 @@ export default function App() {
   const [isParsing, setIsParsing] = useState(false);
   const active = matches.find(m => m.id === selected) ?? matches[0];
   const filtered = useMemo(() => matches.filter(m => (m.title + m.id).toLowerCase().includes(query.toLowerCase())), [matches, query]);
-  async function importFile(file?: File) {
-    if (!file) return;
-    setFileName(file.name);
+  async function importFiles(fileList?: FileList | null) {
+    const files = Array.from(fileList ?? []).filter(file => file.name.toLowerCase().endsWith('.replay'));
+    if (!files.length) return;
     if (!window.yuniteReplay) {
       setNotice('This device build does not yet include the local replay parser. Use the Windows desktop build for local .replay parsing.');
       return;
     }
     setIsParsing(true);
-    setNotice('Parsing Fortnite replay locally…');
-    try {
-      const result = await window.yuniteReplay.parseReplay(new Uint8Array(await file.arrayBuffer()));
-      setParsed(result);
-      const id = 'YR-' + Date.now().toString().slice(-6);
-      const friendly = String(result.info?.FriendlyName || file.name.replace(/\.replay$/i, ''));
-      setMatches(current => [{ id, title: friendly, date: new Date().toLocaleString(), players: result.counts.players, status: 'PARSED' }, ...current]);
-      setSelected(id);
-      setNotice('Replay parsed locally. ' + result.counts.zones + ' storm updates, ' + result.counts.players + ' players and ' + result.counts.events + ' replay events found.');
-    } catch (error) {
-      setNotice('Could not parse this replay: ' + (error instanceof Error ? error.message : String(error)));
-    } finally {
-      setIsParsing(false);
+    for (const file of files) {
+      setFileName(file.name);
+      setNotice('Parsing ' + file.name + ' locally…');
+      try {
+        const result = await window.yuniteReplay.parseReplay(new Uint8Array(await file.arrayBuffer()));
+        setParsed(result);
+        const id = 'YR-' + Date.now().toString().slice(-6);
+        const friendly = String(result.info?.FriendlyName || file.name.replace(/\.replay$/i, ''));
+        setMatches(current => [{ id, title: friendly, date: new Date().toLocaleString(), players: result.counts.players, status: 'PARSED' }, ...current]);
+        setSelected(id);
+        setNotice(file.name + ': parsed ' + result.counts.zones + ' storm updates, ' + result.counts.players + ' players and ' + result.counts.events + ' replay events.');
+      } catch (error) {
+        setNotice(file.name + ': ' + (error instanceof Error ? error.message : String(error)));
+      }
     }
+    setIsParsing(false);
   }
   return <div className="app-shell">
     <aside className="sidebar">
@@ -63,7 +59,7 @@ export default function App() {
         <div className="panel matches-panel"><div className="panel-heading"><div><div className="eyebrow">YOUR SCRIM DATA</div><h2>Recent matches</h2></div><span className="count">{matches.length} TOTAL</span></div>
           <div className="search"><Search size={16}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search matches..."/></div>
           <div className="match-list">{filtered.map(m=><button key={m.id} className={'match-row '+(selected===m.id?'selected':'')} onClick={()=>setSelected(m.id)}><div className="match-icon"><Gamepad2 size={18}/></div><div className="match-info"><b>{m.title}</b><small>{m.id} · {m.date}</small></div><div className="match-meta"><b>{m.players}</b><small>players</small></div><span className="demo-tag">{m.status}</span></button>)}</div>
-          <label className="upload-zone"><input type="file" accept=".replay" onChange={e=>importFile(e.target.files?.[0])}/><FileUp size={20}/><b>Import a Fortnite replay</b><span>{isParsing ? 'Parsing replay locally…' : 'Choose a .replay file · Windows desktop parser'}</span></label>
+          <label className="upload-zone"><input type="file" accept=".replay" multiple onChange={e=>importFiles(e.target.files)}/><FileUp size={20}/><b>Import a Fortnite replay</b><span>{isParsing ? 'Parsing replay locally…' : 'Choose one or more .replay files · Windows desktop parser'}</span></label>
           {fileName && <div className="file-note">Selected: {fileName}</div>}
         </div>
         <div className="panel detail-panel"><div className="panel-heading"><div><div className="eyebrow">MATCH OVERVIEW</div><h2>{active?.title ?? 'Import a replay to begin'}</h2></div><span className="demo-tag">{active?.status ?? 'WAITING'}</span></div>
