@@ -78,6 +78,6 @@ jobs:
             
             The IPA must be signed with your own certificate (for example, through ESign/Scarlet) before installing. It is not an Apple-signed App Store build.
             
-            Windows desktop includes local .replay parsing. The iOS build currently provides the cross-platform interface; native iOS replay parsing and Yunite match importing are still in development.
+            Both builds can connect to Yunite API v3 for tournament matches, storm analytics and player location histories. Windows additionally parses local .replay files. The iOS IPA is unsigned and must be re-signed before installation. The map uses replay coordinates; the Fortnite island artwork overlay and frame-by-frame playback are not included yet.
           files: release-assets/*
           fail_on_unmatched_files: true
