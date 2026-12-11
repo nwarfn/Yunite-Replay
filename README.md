@@ -1,13 +1,19 @@
 # Yunite Replay
 
-Cross-platform Fortnite scrim replay analysis for Windows and iOS/iPadOS.
+Fortnite scrim replay analysis for Windows and iOS/iPadOS.
 
 ## Current implementation
 
-- Windows desktop: imports local Fortnite `.replay` files and parses them with the MIT-licensed `fortnite-replay-parser` library.
-- Parsed match metadata, player entries, storm updates and replay events are shown in the app.
-- iOS/iPadOS: Capacitor app shell and interface; native on-device replay parsing is not integrated yet.
-- Real island-map projection, time-scrubbing playback, player rotation trails and automatic Yunite match importing remain in development. The app does not invent player positions or storm paths when that data is unavailable.
+- Connects to a Yunite server using a Yunite API v3 token and Discord server ID.
+- Loads tournaments and their hosted matches from the Yunite API.
+- Loads match leaderboard results, storm analytics and per-player location histories when the API token has permission to access them.
+- Draws actual storm circles and recorded player rotation trails on a coordinate map.
+- Windows desktop can also import multiple local Fortnite `.replay` files using the MIT-licensed `fortnite-replay-parser` library.
+- iOS/iPadOS uses Capacitor native HTTP to connect to Yunite. Local on-device `.replay` parsing is not included in the iOS build.
+
+The API token is held in app memory for the current session and is not written into the repository or persisted by the app. Enter it again after restarting the app.
+
+The coordinate map plots the actual positions returned by Yunite; a Fortnite island artwork overlay and frame-by-frame replay playback are still future work. If Yunite does not return location history for a match, the app will show the available match results and storm analytics without inventing player paths.
 
 ## Development
 
@@ -35,12 +41,13 @@ npx cap open ios
 
 ## Releases
 
-Run **Build and publish Yunite Replay** from GitHub Actions, or push a version tag such as `v0.1.0`. The release workflow publishes:
+Run **Build and publish Yunite Replay** from GitHub Actions, or push a version tag such as `v0.2.0`. The release workflow publishes:
 - Windows installer (.exe)
 - Unsigned iOS/iPadOS IPA (re-sign with ESign/Scarlet before installing)
 
 The GitHub repository must be public if the release downloads are to be publicly accessible without repository access.
 
-## Replay parser
+## APIs and parser
 
-Windows uses [xNocken/replay-reader](https://github.com/xNocken/replay-reader), distributed as `fortnite-replay-parser` under the MIT license. It parses replay buffers locally. Parser output can vary with Fortnite replay versions and the data recorded in a particular replay.
+- [Yunite API v3](https://yunite.xyz/developers) provides tournaments, matches, leaderboard data, storm analytics and location histories.
+- Windows local replay parsing uses [xNocken/replay-reader](https://github.com/xNocken/replay-reader), distributed as `fortnite-replay-parser` under the MIT license.
