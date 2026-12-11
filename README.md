@@ -24,21 +24,15 @@ npm run cap:sync
 npx cap open ios
 ```
 
-## GitHub Release builds
-Push a tag such as `v0.1.0` to run the release workflow. It builds a Windows installer and publishes it as a GitHub Release asset. To publish a device-installable IPA too, configure the following repository Actions secrets:
-- `APPLE_CERTIFICATE_BASE64`: base64-encoded Apple Distribution .p12 certificate.
-- `APPLE_CERTIFICATE_PASSWORD`: password for the .p12 file.
-- `APPLE_PROVISIONING_PROFILE_BASE64`: base64-encoded Ad Hoc provisioning profile.
-- `APPLE_TEAM_ID`: Apple Developer Team ID.
-- `KEYCHAIN_PASSWORD`: temporary CI keychain password.
+## GitHub Releases
+Run the **Build and publish Yunite Replay** workflow from the Actions tab, or push a version tag such as `v0.1.0`. The workflow builds:
+- Windows installer: `Yunite Replay Setup.exe`
+- Unsigned iOS/iPadOS package: `Yunite-Replay-unsigned.ipa`
 
-Configure this Actions variable:
-- `IOS_BUNDLE_ID`: bundle ID matching the profile. The starter app ID is `com.nwarfn.yunitereplay`.
-
-The Ad Hoc profile must include the UDIDs of the iPhone/iPad devices that will install the IPA. The workflow reads the profile's actual name and uses it for signing/export. Never commit signing certificates, profiles, passwords, or private keys to the repository.
+The IPA is unsigned so it can be re-signed with a personal certificate using ESign/Scarlet or another sideloading tool. It will not install directly until signed. To publish a fully signed Ad Hoc IPA, use an Apple Distribution certificate and a provisioning profile that includes the device UDIDs.
 
 ## Remaining product work
 1. Confirm Yunite's available match/replay API or file access.
 2. Integrate and test a Fortnite replay parser using real .replay files.
 3. Replace demo content with parsed storm phases, player positions, eliminations and rotation paths.
-4. Test signed Windows and iOS builds on real devices.
+4. Validate release artifacts on Windows and iOS devices.
