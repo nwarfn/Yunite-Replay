@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
-import { Capacitor, CapacitorHttp } from '@capacitor/core';
-import { Activity, CalendarDays, ChevronDown, CircleDot, Crosshair, FileUp, Gamepad2, Map, Search, Shield, Users, Zap, Link2, RefreshCw } from 'lucide-react';
+import { CapacitorHttp } from '@capacitor/core';
+import { Activity, CalendarDays, ChevronDown, CircleDot, Crosshair, FileUp, Gamepad2, Map, Search, Shield, Users, Zap, Link2 } from 'lucide-react';
 
 type Match = { id: string; title: string; date: string; players: number; status: string };
 type Position = { x: number; y: number; time?: number };
@@ -148,9 +148,11 @@ export default function App() {
     if (!xs.length || !ys.length) return { zones, players: [], mapX: (_x: number) => 0, mapY: (_y: number) => 0, radius: (_r: number) => 0 };
     const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
     const spanX = Math.max(1, maxX - minX), spanY = Math.max(1, maxY - minY);
-    const mapX = (x: number) => 34 + ((x - minX) / spanX) * 932;
-    const mapY = (y: number) => 34 + ((maxY - y) / spanY) * 632;
-    const radius = (r: number) => (r / spanX) * 932;
+    const scale = Math.min(932 / spanX, 632 / spanY);
+    const centerX = (minX + maxX) / 2, centerY = (minY + maxY) / 2;
+    const mapX = (x: number) => 500 + (x - centerX) * scale;
+    const mapY = (y: number) => 350 - (y - centerY) * scale;
+    const radius = (r: number) => r * scale;
     return { zones, players: trackPlayers.map((p, i) => ({ ...p, color: ['#5ce0c0','#f4c878','#8db8ff','#e38bff','#ff8b8b'][i % 5], coords: (p.points as Position[]).filter((_, index, arr) => index % Math.max(1, Math.ceil(arr.length / 350)) === 0).map(point => mapX(point.x) + ',' + mapY(point.y)).join(' ') })), mapX, mapY, radius };
   }, [yuniteMatch, trackPlayers]);
 
