@@ -12,7 +12,7 @@ export default function App() {
   const [matches, setMatches] = useState<Match[]>([]);
   const [selected, setSelected] = useState('YR-001');
   const [query, setQuery] = useState('');
-  const [notice, setNotice] = useState('Demo workspace · no real match data connected');
+  const [notice, setNotice] = useState('Import .replay files to start analyzing matches');
   const [fileName, setFileName] = useState('');
   const [parsed, setParsed] = useState<any>(null);
   const [isParsing, setIsParsing] = useState(false);
@@ -46,12 +46,12 @@ export default function App() {
       <div className="brand"><div className="brand-icon"><Crosshair size={22}/></div><div><b>YUNITE<span> REPLAY</span></b><small>COMPETITIVE INTELLIGENCE</small></div></div>
       <div className="workspace"><span className="live-dot"/> LOCAL WORKSPACE <ChevronDown size={14}/></div>
       <div className="nav-label">WORKSPACE</div>
-      <button className="nav active"><Gamepad2/> Match library</button><button className="nav" onClick={() => setNotice('Select a match to explore its zone timeline. Real replay decoding is coming next.')}><Map/> Zone analysis</button><button className="nav" onClick={() => setNotice('Player analytics will populate once replay data is decoded.')}><Users/> Player analytics</button>
-      <div className="nav-label">TOOLS</div><button className="nav" onClick={() => setNotice('Replay import is currently a UI placeholder; decoder integration is the next milestone.')}><FileUp/> Replay importer</button><button className="nav" onClick={() => setNotice('Settings are not available in this first scaffold.')}><Activity/> Settings</button>
-      <div className="sidebar-bottom"><div className="status-card"><div className="status-head"><span className="live-dot"/> SYSTEM STATUS</div><b>Prototype mode</b><small>Waiting for replay decoder</small></div><small className="version">YUNITE REPLAY · v0.1.0</small></div>
+      <button className="nav active"><Gamepad2/> Match library</button><button className="nav" onClick={() => setNotice('Select a match to explore its zone timeline. Replay analysis is being expanded.')}><Map/> Zone analysis</button><button className="nav" onClick={() => setNotice('Player analytics will populate once replay data is decoded.')}><Users/> Player analytics</button>
+      <div className="nav-label">TOOLS</div><button className="nav" onClick={() => setNotice('Import Fortnite .replay files from your device.')}><FileUp/> Replay importer</button><button className="nav" onClick={() => setNotice('Settings are not available in this first scaffold.')}><Activity/> Settings</button>
+      <div className="sidebar-bottom"><div className="status-card"><div className="status-head"><span className="live-dot"/> SYSTEM STATUS</div><b>Desktop parser enabled</b><small>Windows: local replay parsing · iOS: parser pending</small></div><small className="version">YUNITE REPLAY · v0.1.0</small></div>
     </aside>
     <main className="main">
-      <header className="topbar"><div><span className="crumb">WORKSPACE</span><span className="slash">/</span><b>Match library</b></div><div className="top-actions"><span className="platform"><Shield size={14}/> Windows + iOS</span><div className="avatar">N</div></div></header>
+      <header className="topbar"><div><span className="crumb">WORKSPACE</span><span className="slash">/</span><b>Match library</b></div><div className="top-actions"><span className="platform"><Shield size={14}/> Windows parser · iOS UI</span><div className="avatar">N</div></div></header>
       <section className="welcome"><div><div className="eyebrow"><span className="live-dot"/> REPLAY INTELLIGENCE PLATFORM</div><h1>See the game <em>behind</em><br/>the game.</h1><p>Review match flow, storm movement and player rotations in one place.</p></div><div className="welcome-mark"><Crosshair size={112} strokeWidth={0.65}/><span/></div></section>
       <section className="stats">
         <div className="stat"><div className="stat-label">MATCHES IN LIBRARY <Gamepad2/></div><strong>{matches.length.toString().padStart(2,'0')}</strong><small><span className="muted">Imported replay files</span></small></div>
@@ -72,19 +72,13 @@ export default function App() {
           <div className="insight"><Activity size={17}/><span>{notice}</span></div>
           {parsed && <div className="parsed-data">
             <div className="eyebrow">PARSED STORM DATA</div>
-            {parsed.zones.length ? parsed.zones.slice(0, 12).map((z: any, i: number) => <div className="data-row" key={i}><b>Zone update {i + 1}</b><span>Radius {Math.round(Number(z.Radius ?? z.NextRadius ?? 0))} · Next {Math.round(Number(z.NextRadius ?? 0))}</span><small>Starts {Number(z.SafeZoneStartShrinkTime ?? 0).toFixed(1)}s · Ends {Number(z.SafeZoneFinishShrinkTime ?? 0).toFixed(1)}s</small></div>) : <p className="muted">No storm updates were exposed by this replay. It may be incomplete or unsupported.</p>}
-            <div className="eyebrow parsed-subhead">PLAYER DATA</div>
-            {parsed.players.slice(0, 15).map((p: any, i: number) => <div className="data-row player-row" key={i}><b>{String(p.PlayerNamePrivate || p.PlayerName || "Unknown player")}</b><span>{p.bIsABot ? "BOT" : "PLAYER"}</span></div>)}
-          </div>
-          {parsed && <div className="parsed-data">
-            <div className="eyebrow">PARSED STORM DATA</div>
             {parsed.zones.length ? parsed.zones.slice(0, 12).map((z: any, i: number) => <div className="data-row" key={i}><b>Zone update {i + 1}</b><span>Radius {Math.round(Number(z.Radius ?? z.NextRadius ?? 0))} · Next {Math.round(Number(z.NextRadius ?? 0))}</span><small>Starts {Number(z.SafeZoneStartShrinkTime ?? 0).toFixed(1)}s · Ends {Number(z.SafeZoneFinishShrinkTime ?? 0).toFixed(1)}s</small></div>) : <p className="muted">No storm updates were exposed by this replay. The replay may be incomplete or use an unsupported format.</p>}
             <div className="eyebrow parsed-subhead">PLAYER DATA</div>
             {parsed.players.slice(0, 15).map((p: any, i: number) => <div className="data-row player-row" key={i}><b>{String(p.PlayerNamePrivate || p.PlayerName || 'Unknown player')}</b><span>{p.bIsABot ? 'BOT' : 'PLAYER'}</span></div>)}
           </div>}
         </div>
       </section>
-      <footer><span>YUNITE REPLAY <span className="muted">· BUILT FOR SCRIM ANALYSIS</span></span><span><CalendarDays size={13}/> {new Date().getFullYear()} <span className="muted">· Prototype build</span></span></footer>
+      <footer><span>YUNITE REPLAY <span className="muted">· BUILT FOR SCRIM ANALYSIS</span></span><span><CalendarDays size={13}/> {new Date().getFullYear()} <span className="muted">· Parser integration in progress</span></span></footer>
     </main>
   </div>;
 }
