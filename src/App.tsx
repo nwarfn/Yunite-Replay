@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { CapacitorHttp } from '@capacitor/core';
 import { Activity, CalendarDays, ChevronDown, CircleDot, Crosshair, FileUp, Gamepad2, Map, Search, Shield, Users, Zap, Link2 } from 'lucide-react';
 import { parseReplayInBrowser } from './replayParser';
+import { downloadServerReplay } from './sessionReplay';
 
 type Match = { id: string; title: string; date: string; players: number; status: string };
 type Position = { x: number; y: number; time?: number };
@@ -36,6 +37,7 @@ export default function App() {
   const [selectedSession, setSelectedSession] = useState('');
   const [yuniteMatch, setYuniteMatch] = useState<YuniteMatch | null>(null);
   const [busy, setBusy] = useState(false);
+  const [sessionId, setSessionId] = useState('');
   const active = matches.find(m => m.id === selected) ?? matches[0];
   const filtered = useMemo(() => matches.filter(m => (m.title + m.id).toLowerCase().includes(query.toLowerCase())), [matches, query]);
 
@@ -100,6 +102,24 @@ export default function App() {
       setNotice('Match loaded: ' + result.leaderboard.length + ' team entries, ' + (result.analytics?.zones?.length ?? 0) + ' storm phases.');
     } catch (error) { setNotice(error instanceof Error ? error.message : String(error)); }
     finally { setBusy(false); }
+  }
+
+  async function importSessionId() {
+    const id = sessionId.trim().replace(/-/g, '').toLowerCase();
+    if (!/^[a-f0-9]{32}$/.test(id)) { setNotice('Enter a valid 32-character Fortnite match Session ID.'); return; }
+    setIsParsing(true);
+    try {
+      const bytes = await downloadServerReplay(id, message => setNotice(message));
+      setFileName(id + '.replay');
+      setNotice('Server replay downloaded. Parsing on this iPad…');
+      const result = await parseReplayInBrowser(bytes);
+      setParsed(result);
+      const localId = 'YR-' + Date.now().toString().slice(-6);
+      setMatches(current => [{ id: localId, title: String(result.info?.friendlyName || id), date: new Date().toLocaleString(), players: result.counts.players, status: 'SERVER' }, ...current]);
+      setSelected(localId);
+      setNotice(id + ': parsed ' + result.counts.players + ' players and ' + result.counts.zones + ' storm phases.');
+    } catch (error) { setNotice(error instanceof Error ? error.message : String(error)); }
+    finally { setIsParsing(false); }
   }
 
   async function importFiles(fileList?: FileList | null) {
@@ -197,6 +217,12 @@ export default function App() {
           <div className="match-list">
             {yuniteMatches.map((m:any)=><button key={m.sessionId} className={'match-row '+(selectedSession===m.sessionId?'selected':'')} onClick={()=>loadYuniteMatch(m)}><div className="match-icon"><Gamepad2 size={18}/></div><div className="match-info"><b>{m.timestamp ? new Date(m.timestamp).toLocaleString() : m.sessionId}</b><small>{m.sessionId} · {m.status || 'Yunite match'}</small></div><div className="match-meta"><b>{m.players ?? '—'}</b><small>players</small></div><span className="demo-tag">YUNITE</span></button>)}
             {filtered.map(m=><button key={m.id} className={'match-row '+(selected===m.id?'selected':'')} onClick={()=>setSelected(m.id)}><div className="match-icon"><Gamepad2 size={18}/></div><div className="match-info"><b>{m.title}</b><small>{m.id} · {m.date}</small></div><div className="match-meta"><b>{m.players}</b><small>players</small></div><span className="demo-tag">{m.status}</span></button>)}
+          </div>
+          <div className="session-import">
+            <div className="eyebrow">SERVER REPLAY · MATCH ID</div>
+            <label>Fortnite Session ID<input value={sessionId} onChange={e=>setSessionId(e.target.value)} placeholder="41f9c079bd2640e19d7a91f5c561ede0" autoCapitalize="none" autoCorrect="off"/></label>
+            <button className="connect-button" onClick={importSessionId} disabled={isParsing || !sessionId.trim()}><Gamepad2 size={15}/>{isParsing ? 'Downloading / parsing…' : 'Load replay by Session ID'}</button>
+            <small>Competitive and tournament matches only. Server replays may expire or be unavailable.</small>
           </div>
           <label className="upload-zone"><input type="file" accept=".replay" multiple onChange={e=>importFiles(e.target.files)}/><FileUp size={20}/><b>Import Fortnite replay files</b><span>{isParsing ? 'Parsing replay locally…' : 'Select .replay files · iPad or Windows'}</span></label>
           {fileName && <div className="file-note">Last selected: {fileName}</div>}
