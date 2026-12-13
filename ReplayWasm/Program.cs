@@ -11,7 +11,7 @@ public static class Program
     public static void Main() { }
 }
 
-public static class ReplayExports
+public static partial class ReplayExports
 {
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
