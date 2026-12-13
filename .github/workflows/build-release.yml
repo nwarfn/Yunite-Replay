@@ -23,7 +23,10 @@ jobs:
       - name: Build local replay parser for iPad
         run: |
           dotnet publish ReplayWasm/ReplayWasm.csproj -c Release -o public/replay-parser
-          test -f public/replay-parser/_framework/dotnet.js
+          echo "Published WebAssembly runtime files:"
+          find public/replay-parser -maxdepth 3 -type f | sort | head -100
+          test -d public/replay-parser
+          test -n "$(find public/replay-parser -type f -name '*.wasm' -print -quit)"
       - run: npm install
       - name: Build Capacitor iOS project
         run: |

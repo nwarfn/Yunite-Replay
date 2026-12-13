@@ -10,8 +10,24 @@ export async function parseReplayInBrowser(bytes: Uint8Array): Promise<any> {
 
   if (!parserPromise) {
     parserPromise = (async () => {
-      const runtimePath = '/replay-parser/_framework/dotnet.js';
-      const { dotnet } = await import(/* @vite-ignore */ runtimePath);
+      const candidates = [
+        '/replay-parser/dotnet.js',
+        '/replay-parser/_framework/dotnet.js'
+      ];
+      let dotnet: any;
+      let lastError: unknown;
+      for (const runtimePath of candidates) {
+        try {
+          const module = await import(/* @vite-ignore */ runtimePath);
+          dotnet = module.dotnet;
+          if (dotnet) break;
+        } catch (error) {
+          lastError = error;
+        }
+      }
+      if (!dotnet) {
+        throw new Error('WebAssembly runtime file was not found in the app bundle. ' + String(lastError || ''));
+      }
       const runtime = await dotnet.create();
       const exports = await runtime.getAssemblyExports(runtime.getConfig().mainAssemblyName);
       const parse = exports.ReplayWasm?.ReplayExports?.ParseReplay;
