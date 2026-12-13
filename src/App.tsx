@@ -134,7 +134,7 @@ export default function App() {
         crashed: player.crashed
       }))
     );
-  }, [yuniteMatch]);
+  }, [yuniteMatch, parsed]);
 
   const mapData = useMemo(() => {
     if (!yuniteMatch && !parsed) return null;

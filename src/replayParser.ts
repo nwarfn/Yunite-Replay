@@ -10,7 +10,8 @@ export async function parseReplayInBrowser(bytes: Uint8Array): Promise<any> {
 
   if (!parserPromise) {
     parserPromise = (async () => {
-      const { dotnet } = await import(/* @vite-ignore */ '/replay-parser/_framework/dotnet.js');
+      const runtimePath = '/replay-parser/_framework/dotnet.js';
+      const { dotnet } = await import(/* @vite-ignore */ runtimePath);
       const runtime = await dotnet.create();
       const exports = await runtime.getAssemblyExports(runtime.getConfig().mainAssemblyName);
       const parse = exports.ReplayWasm?.ReplayExports?.ParseReplay;
