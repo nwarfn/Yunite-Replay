@@ -159,9 +159,9 @@ export default function App() {
   const mapData = useMemo(() => {
     if (!yuniteMatch && !parsed) return null;
     const zones = yuniteMatch ? (yuniteMatch.analytics?.zones || []) : (parsed?.zones || []);
-    const points = trackPlayers.flatMap(player => player.points as Position[]);
-    const xs = [...zones.flatMap((z: any) => [z.center.x - z.radius, z.center.x + z.radius]), ...points.map(p => p.x)];
-    const ys = [...zones.flatMap((z: any) => [z.center.y - z.radius, z.center.y + z.radius]), ...points.map(p => p.y)];
+    const points = trackPlayers.flatMap((player: any) => player.points as Position[]);
+    const xs = [...zones.flatMap((z: any) => [z.center.x - z.radius, z.center.x + z.radius]), ...points.map((p: Position) => p.x)];
+    const ys = [...zones.flatMap((z: any) => [z.center.y - z.radius, z.center.y + z.radius]), ...points.map((p: Position) => p.y)];
     if (!xs.length || !ys.length) return { zones, players: [], mapX: (_x: number) => 0, mapY: (_y: number) => 0, radius: (_r: number) => 0 };
     const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
     const spanX = Math.max(1, maxX - minX), spanY = Math.max(1, maxY - minY);
@@ -170,7 +170,7 @@ export default function App() {
     const mapX = (x: number) => 500 + (x - centerX) * scale;
     const mapY = (y: number) => 350 - (y - centerY) * scale;
     const radius = (r: number) => r * scale;
-    return { zones, players: trackPlayers.map((p, i) => ({ ...p, color: ['#5ce0c0','#f4c878','#8db8ff','#e38bff','#ff8b8b'][i % 5], coords: (p.points as Position[]).filter((_, index, arr) => index % Math.max(1, Math.ceil(arr.length / 350)) === 0).map(point => mapX(point.x) + ',' + mapY(point.y)).join(' ') })), mapX, mapY, radius };
+    return { zones, players: trackPlayers.map((p: any, i: number) => ({ ...p, color: ['#5ce0c0','#f4c878','#8db8ff','#e38bff','#ff8b8b'][i % 5], coords: (p.points as Position[]).filter((_, index, arr) => index % Math.max(1, Math.ceil(arr.length / 350)) === 0).map(point => mapX(point.x) + ',' + mapY(point.y)).join(' ') })), mapX, mapY, radius };
   }, [yuniteMatch, parsed, trackPlayers]);
 
   const playersCount = yuniteMatch ? trackPlayers.length : parsed?.counts.players;
