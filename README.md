@@ -8,8 +8,8 @@ Fortnite scrim replay analysis for Windows and iOS/iPadOS.
 - Loads tournaments and their hosted matches from the Yunite API.
 - Loads match leaderboard results, storm analytics and per-player location histories when the API token has permission to access them.
 - Draws actual storm circles and recorded player rotation trails on a coordinate map.
-- Windows desktop can also import multiple local Fortnite `.replay` files using the MIT-licensed `fortnite-replay-parser` library.
-- iOS/iPadOS uses Capacitor native HTTP to connect to Yunite. Local on-device `.replay` parsing is not included in the iOS build.
+- Windows desktop imports local Fortnite `.replay` files using the MIT-licensed `fortnite-replay-parser` library.
+- iOS/iPadOS imports local `.replay` files from the Files app and parses them on-device using FortniteReplayReader compiled to WebAssembly. Local parsing does not require Yunite Premium or upload the replay file.
 
 The API token is held in app memory for the current session and is not written into the repository or persisted by the app. Enter it again after restarting the app.
 
@@ -45,7 +45,7 @@ Run **Build and publish Yunite Replay** from GitHub Actions, or push a version t
 - Windows installer (.exe)
 - Unsigned iOS/iPadOS IPA (re-sign with ESign/Scarlet before installing)
 
-The GitHub repository must be public if the release downloads are to be publicly accessible without repository access.
+The iOS workflow builds the WebAssembly replay parser and bundles it into the IPA before signing.
 
 ## APIs and parser
 

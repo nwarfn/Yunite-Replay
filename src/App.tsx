@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { CapacitorHttp } from '@capacitor/core';
 import { Activity, CalendarDays, ChevronDown, CircleDot, Crosshair, FileUp, Gamepad2, Map, Search, Shield, Users, Zap, Link2 } from 'lucide-react';
+import { parseReplayInBrowser } from './replayParser';
 
 type Match = { id: string; title: string; date: string; players: number; status: string };
 type Position = { x: number; y: number; time?: number };
@@ -104,19 +105,15 @@ export default function App() {
   async function importFiles(fileList?: FileList | null) {
     const files = Array.from(fileList ?? []).filter(file => file.name.toLowerCase().endsWith('.replay'));
     if (!files.length) return;
-    if (!window.yuniteReplay) {
-      setNotice('Local .replay parsing is currently available in the Windows desktop build. On iOS, connect Yunite to load server match data.');
-      return;
-    }
     setIsParsing(true);
     for (const file of files) {
       setFileName(file.name);
       setNotice('Parsing ' + file.name + ' locally…');
       try {
-        const result = await window.yuniteReplay.parseReplay(new Uint8Array(await file.arrayBuffer()));
+        const result = await parseReplayInBrowser(new Uint8Array(await file.arrayBuffer()));
         setParsed(result);
         const id = 'YR-' + Date.now().toString().slice(-6);
-        const friendly = String(result.info?.FriendlyName || file.name.replace(/\.replay$/i, ''));
+        const friendly = String(result.info?.friendlyName || file.name.replace(/\.replay$/i, ''));
         setMatches(current => [{ id, title: friendly, date: new Date().toLocaleString(), players: result.counts.players, status: 'PARSED' }, ...current]);
         setSelected(id);
         setNotice(file.name + ': parsed ' + result.counts.zones + ' storm updates, ' + result.counts.players + ' players and ' + result.counts.events + ' replay events.');
@@ -126,7 +123,7 @@ export default function App() {
   }
 
   const trackPlayers = useMemo(() => {
-    if (!yuniteMatch) return [];
+    if (!yuniteMatch) return parsed?.players ?? [];
     return (yuniteMatch.leaderboard || []).flatMap((entry: any) =>
       (entry.team?.sessionPlayers || []).map((player: any) => ({
         name: player.name || player.epicId,
@@ -140,8 +137,8 @@ export default function App() {
   }, [yuniteMatch]);
 
   const mapData = useMemo(() => {
-    if (!yuniteMatch) return null;
-    const zones = yuniteMatch.analytics?.zones || [];
+    if (!yuniteMatch && !parsed) return null;
+    const zones = yuniteMatch ? (yuniteMatch.analytics?.zones || []) : (parsed?.zones || []);
     const points = trackPlayers.flatMap(player => player.points as Position[]);
     const xs = [...zones.flatMap((z: any) => [z.center.x - z.radius, z.center.x + z.radius]), ...points.map(p => p.x)];
     const ys = [...zones.flatMap((z: any) => [z.center.y - z.radius, z.center.y + z.radius]), ...points.map(p => p.y)];
@@ -154,7 +151,7 @@ export default function App() {
     const mapY = (y: number) => 350 - (y - centerY) * scale;
     const radius = (r: number) => r * scale;
     return { zones, players: trackPlayers.map((p, i) => ({ ...p, color: ['#5ce0c0','#f4c878','#8db8ff','#e38bff','#ff8b8b'][i % 5], coords: (p.points as Position[]).filter((_, index, arr) => index % Math.max(1, Math.ceil(arr.length / 350)) === 0).map(point => mapX(point.x) + ',' + mapY(point.y)).join(' ') })), mapX, mapY, radius };
-  }, [yuniteMatch, trackPlayers]);
+  }, [yuniteMatch, parsed, trackPlayers]);
 
   const playersCount = yuniteMatch ? trackPlayers.length : parsed?.counts.players;
   const zonesCount = yuniteMatch ? (yuniteMatch.analytics?.zones?.length ?? 0) : parsed?.counts.zones;
@@ -171,7 +168,7 @@ export default function App() {
       <div className="nav-label">TOOLS</div>
       <button className="nav" onClick={() => setNotice('Use the replay importer or connect your Yunite API.')}><FileUp/> Replay importer</button>
       <button className="nav" onClick={() => setNotice('Your API token stays in this app session and is not saved to the repository.')}><Shield/> API connection</button>
-      <div className="sidebar-bottom"><div className="status-card"><div className="status-head"><span className="live-dot"/> SYSTEM STATUS</div><b>{connected ? 'Yunite connected' : 'Waiting for connection'}</b><small>Windows parser · Yunite API v3</small></div><small className="version">YUNITE REPLAY · v0.2.0</small></div>
+      <div className="sidebar-bottom"><div className="status-card"><div className="status-head"><span className="live-dot"/> SYSTEM STATUS</div><b>{connected ? 'Yunite connected' : 'Waiting for connection'}</b><small>On-device replay parser · Yunite API v3</small></div><small className="version">YUNITE REPLAY · v0.2.0</small></div>
     </aside>
     <main className="main">
       <header className="topbar"><div><span className="crumb">WORKSPACE</span><span className="slash">/</span><b>Match library</b></div><div className="top-actions"><span className="platform"><Shield size={14}/> Windows + iPadOS</span><div className="avatar">N</div></div></header>
@@ -201,7 +198,7 @@ export default function App() {
             {yuniteMatches.map((m:any)=><button key={m.sessionId} className={'match-row '+(selectedSession===m.sessionId?'selected':'')} onClick={()=>loadYuniteMatch(m)}><div className="match-icon"><Gamepad2 size={18}/></div><div className="match-info"><b>{m.timestamp ? new Date(m.timestamp).toLocaleString() : m.sessionId}</b><small>{m.sessionId} · {m.status || 'Yunite match'}</small></div><div className="match-meta"><b>{m.players ?? '—'}</b><small>players</small></div><span className="demo-tag">YUNITE</span></button>)}
             {filtered.map(m=><button key={m.id} className={'match-row '+(selected===m.id?'selected':'')} onClick={()=>setSelected(m.id)}><div className="match-icon"><Gamepad2 size={18}/></div><div className="match-info"><b>{m.title}</b><small>{m.id} · {m.date}</small></div><div className="match-meta"><b>{m.players}</b><small>players</small></div><span className="demo-tag">{m.status}</span></button>)}
           </div>
-          <label className="upload-zone"><input type="file" accept=".replay" multiple onChange={e=>importFiles(e.target.files)}/><FileUp size={20}/><b>Import Fortnite replay files</b><span>{isParsing ? 'Parsing replay locally…' : 'Select one or more .replay files · Windows'}</span></label>
+          <label className="upload-zone"><input type="file" accept=".replay" multiple onChange={e=>importFiles(e.target.files)}/><FileUp size={20}/><b>Import Fortnite replay files</b><span>{isParsing ? 'Parsing replay locally…' : 'Select .replay files · iPad or Windows'}</span></label>
           {fileName && <div className="file-note">Last selected: {fileName}</div>}
         </div>
         <div className="panel detail-panel">
@@ -212,10 +209,10 @@ export default function App() {
               <rect width="1000" height="700" fill="#0b1b24"/><rect width="1000" height="700" fill="url(#map-grid)"/>
               {mapData.zones.map((z:any,i:number)=><circle key={'z'+i} cx={mapData.mapX(z.center.x)} cy={mapData.mapY(z.center.y)} r={mapData.radius(z.radius)} fill="#4bd5d0" fillOpacity=".04" stroke="#5bd9e8" strokeWidth="2" strokeDasharray={i===mapData.zones.length-1?'0':'7 5'}/>)}
               {mapData.players.map((p:any,i:number)=><g key={p.epicId || i}><polyline points={p.coords} fill="none" stroke={p.color} strokeWidth="2" strokeOpacity=".8"/>{p.points.length>0 && <circle cx={mapData.mapX(p.points[p.points.length-1].x)} cy={mapData.mapY(p.points[p.points.length-1].y)} r="5" fill={p.color}/>}</g>)}
-            </svg> : <div className="map-placeholder"><Crosshair size={34}/><b>Storm and player map</b><span>Connect Yunite and select a hosted match to draw actual storm circles and player rotation paths.</span></div>}
+            </svg> : <div className="map-placeholder"><Crosshair size={34}/><b>Storm and player map</b><span>Import a local replay or select a hosted match to draw storm circles and player rotation paths.</span></div>}
           </div>
-          <div className="zone-title"><div><div className="eyebrow">STORM PROGRESSION</div><h3>Zone timeline</h3></div><span>{yuniteMatch?.analytics?.zones?.length ?? 0} PHASES</span></div>
-          <div className="zone-timeline">{yuniteMatch?.analytics?.zones?.length ? yuniteMatch.analytics.zones.map((z:any,i:number)=><div className="zone-step" key={i}><span>{i+1}</span><small>{Number(z.startShrink ?? 0).toFixed(0)}s</small></div>) : <span className="muted">Select a match to load its storm timings.</span>}</div>
+          <div className="zone-title"><div><div className="eyebrow">STORM PROGRESSION</div><h3>Zone timeline</h3></div><span>{(yuniteMatch?.analytics?.zones ?? parsed?.zones ?? []).length} PHASES</span></div>
+          <div className="zone-timeline">{(yuniteMatch?.analytics?.zones ?? parsed?.zones ?? []).length ? (yuniteMatch?.analytics?.zones ?? parsed?.zones ?? []).map((z:any,i:number)=><div className="zone-step" key={i}><span>{i+1}</span><small>{Number(z.startShrink ?? 0).toFixed(0)}s</small></div>) : <span className="muted">Import a replay or select a hosted match to load storm timings.</span>}</div>
           <div className="insight"><Activity size={17}/><span>{notice}</span></div>
           {yuniteMatch && <div className="parsed-data">
             <div className="eyebrow">PLAYER ROTATIONS & RESULTS</div>
@@ -223,7 +220,7 @@ export default function App() {
             <div className="eyebrow parsed-subhead">STORM PHASE DETAILS</div>
             {(yuniteMatch.analytics?.zones || []).map((z:any,i:number)=><div className="data-row" key={i}><b>Zone {i+1}</b><span>Radius {Math.round(z.radius)} · {z.playersAliveOnStartShrink ?? '—'} alive</span><small>{Number(z.startShrink ?? 0).toFixed(1)}s → {Number(z.endShrink ?? 0).toFixed(1)}s</small></div>)}
           </div>}
-          {parsed && <div className="parsed-data"><div className="eyebrow">LOCAL REPLAY DATA</div><p>{parsed.counts.players} players · {parsed.counts.zones} storm updates · {parsed.counts.events} events parsed.</p></div>}
+          {parsed && <div className="parsed-data"><div className="eyebrow">LOCAL REPLAY DATA</div><p>{parsed.counts.players} players · {parsed.counts.zones} storm phases · {parsed.counts.events} elimination events parsed.</p>{trackPlayers.slice(0,30).map((p:any,i:number)=><div className="data-row player-row" key={p.epicId || i}><b>{p.name}</b><span>#{p.placement ?? '—'} · {p.kills ?? 0} K</span><small>{p.points?.length ?? 0} recorded positions</small></div>)}</div>}
         </div>
       </section>
       <footer><span>YUNITE REPLAY <span className="muted">· BUILT FOR SCRIM ANALYSIS</span></span><span><CalendarDays size={13}/> {new Date().getFullYear()} <span className="muted">· API v3 + local replay parser</span></span></footer>
